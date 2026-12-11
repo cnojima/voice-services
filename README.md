@@ -46,6 +46,28 @@ The scripts use `.venv` in this repo (or the python in `VOICE_SERVICES_PYTHON`),
 (pool size, preloaded and pinned voices: `VOICE_TTS_POOL_SIZE`, `VOICE_TTS_PRELOAD`, `VOICE_TTS_PIN`), and pass extra arguments through.
 Stop the Windows TTS window with Ctrl+C: closing it can leave the `api_v2.py` processes running.
 
+## Running under pm2 (Linux/macOS)
+
+pm2 can supervise the same start scripts (it runs `.sh` files with bash; the scripts `exec` Python, so signals reach the server).
+Run from this repo with `.venv` and `.env` set up as above:
+
+```bash
+npm i -g pm2                                        # once
+pm2 start ./start-stt.sh --name voice-stt           # STT :8771
+pm2 start ./start-tts.sh --name voice-tts           # TTS :8772; settings (pool, preload, pin) come from .env
+# pm2 start ./start-tts.sh --name voice-tts -- --pool-size 3 --preload ayaka,rosamund   # instead, to pass flags through
+pm2 save                                            # remember the list
+pm2 startup                                         # once: prints the command that starts pm2 at boot; run it
+
+pm2 ls
+pm2 logs voice-tts                                  # `pm2 logs` for both
+pm2 restart voice-tts                               # after editing .env
+pm2 stop voice-stt                                  # `pm2 delete voice-stt` removes it
+```
+
+Use `pm2 start` for each service separately rather than `start-services.sh` (that script is a foreground supervisor of its own).
+On Windows use NSSM below instead. Don't run pm2 and the other launchers at the same time (same ports).
+
 ## Running as Windows services (NSSM)
 
 For an unattended machine: both services start at boot, restart on crash, and log to `logs/voice-stt.log` / `logs/voice-tts.log` (rotated).
