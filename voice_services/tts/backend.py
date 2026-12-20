@@ -34,7 +34,18 @@ _DEVICE = "cuda"
 _BERT_BASE_PATH = "GPT_SoVITS/pretrained_models/chinese-roberta-wwm-ext-large"
 _CNHUBERT_BASE_PATH = "GPT_SoVITS/pretrained_models/chinese-hubert-base"
 
-_WARMUP_TEXT = "これはウォームアップです。"
+# Warm-up line per reference-clip language. The text must be in the language it is sent as:
+# Japanese text sent as "en" decodes to near-silence, which trips the short-output retries.
+_WARMUP_TEXTS = {"ja": "これはウォームアップです。", "en": "This is a warm-up."}
+
+
+def warmup_request(ref_lang: str) -> tuple[str, str]:
+    """(text, text_lang) for a voice's warm-up synthesis: a line in its reference clip's
+    language, or the Japanese line sent as Japanese when there is none for that language."""
+    if ref_lang in _WARMUP_TEXTS:
+        return _WARMUP_TEXTS[ref_lang], ref_lang
+    return _WARMUP_TEXTS["ja"], "ja"
+
 _STARTUP_POLL_S = 1.0
 SYNTHESIZE_RETRIES = 3
 _WAV_HEADER_BYTES = 44  # upstream sends a bare header chunk first when streaming wav
@@ -81,7 +92,7 @@ class UpstreamInstance:
             else:
                 self._launch(voice)
             self._voice = voice
-            self.synthesize(_WARMUP_TEXT, voice["ref_lang"])  # pay cold-start cost now, not on a user's turn
+            self.synthesize(*warmup_request(voice["ref_lang"]))  # pay cold-start cost now, not on a user's turn
             self.voice_name = voice_name
             self.ready = True
         except BaseException:

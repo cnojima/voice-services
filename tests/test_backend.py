@@ -86,6 +86,22 @@ def test_sampling_overrides_reach_the_upstream_payload_and_default_otherwise(tmp
     assert tuned["speed_factor"] == 1.3 and "speed_factor" not in default
 
 
+@pytest.mark.parametrize(
+    "ref_lang, text_lang, text",
+    [("en", "en", "This is a warm-up."), ("ja", "ja", "これはウォームアップです。"), ("ko", "ja", "これはウォームアップです。")],
+)
+def test_warmup_text_matches_the_language_it_is_sent_as(tmp_path, ref_lang, text_lang, text):
+    _voice(tmp_path, "v", ref_lang=ref_lang)
+    fake = FakeUpstream()
+    inst = _instance(tmp_path, fake)
+
+    inst.start("v")
+
+    warmups = [json.loads(r.content) for r in fake.requests if r.url.path == "/tts"]
+    assert len(warmups) == 1  # a plausible-length result needs no retries
+    assert (warmups[0]["text"], warmups[0]["text_lang"]) == (text, text_lang)
+
+
 def test_start_attaches_to_a_running_upstream_and_loads_the_voice(tmp_path):
     _voice(tmp_path)
     fake = FakeUpstream()
